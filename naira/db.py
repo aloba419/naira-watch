@@ -65,7 +65,7 @@ def log_source(con, run_at, source, ok, rows=0, detail=""):
 
 
 # Exchange quotes are preferred over headline-extracted quotes for the parallel market.
-PARALLEL_PRIORITY = ("binance_p2p", "quidax", "news")
+PARALLEL_PRIORITY = ("binance_p2p", "bybit_p2p", "quidax", "news")
 
 
 def series(con, market):

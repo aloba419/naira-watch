@@ -10,8 +10,8 @@ Every run: collect → score yesterday's calls → forecast → rebuild `docs/in
 | What | Where | Notes |
 |---|---|---|
 | Official rate | CBN API `cbn.gov.ng/api/GetAllExchangeRates` | full history, central/buy/sell |
-| Parallel rate | Binance P2P USDT/NGN, Quidax USDT/NGN, headline quotes | exchanges preferred; headlines only fill gaps. Some Nigerian ISPs block the exchanges' DNS; they work from GitHub's runners |
-| Volume | Binance P2P liquidity on offer, Quidax 24h volume, headline count | there is no free NFEM turnover feed |
+| Parallel rate | Binance P2P, Bybit P2P, Quidax USDT/NGN, headline quotes | exchanges preferred; headlines only fill gaps. Some Nigerian ISPs block the exchanges' DNS; they work from GitHub's runners |
+| Volume | Binance + Bybit P2P liquidity on offer, Quidax 24h volume, headline count | there is no free NFEM turnover feed |
 | Global drivers | FRED: broad dollar index, Brent, US 10y | |
 | News | Google News RSS (naira, parallel, CBN, reserves, oil, Fed, inflation) + Nairametrics | tagged by driver, keyword-scored |
 | Calendar | `naira/calendar.py` + `data/events.json` | NG/US holidays, FOMC, US jobs report, month-end. **Add CBN MPC dates to `data/events.json`** |

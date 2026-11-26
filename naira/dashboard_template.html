@@ -86,6 +86,14 @@ details summary { cursor: pointer; color: var(--text-secondary); font-size: 12.5
 .section { margin-top: 16px; }
 .note { font-size: 12px; color: var(--text-secondary); margin-top: 8px; }
 .ok { color: var(--good); } .bad { color: var(--critical); }
+.tmrw { margin-bottom: 16px; }
+.tmrw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 32px; margin: 14px 0 6px; }
+.tmrw-mkt { border-left: 3px solid var(--c); padding-left: 14px; }
+.tmrw-mkt .mk { font-size: 13px; color: var(--text-secondary); }
+.tmrw-mkt .pred { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 2px 0; }
+.tmrw-mkt .dir { font-size: 15px; font-weight: 600; }
+.tmrw-mkt .meta { font-size: 12.5px; color: var(--text-secondary); margin-top: 4px; }
+.outlook td.num { white-space: nowrap; }
 .empty { color: var(--text-secondary); font-size: 13px; padding: 24px 0; text-align: center; }
 </style>
 </head>
@@ -101,11 +109,12 @@ details summary { cursor: pointer; color: var(--text-secondary); font-size: 12.5
   </header>
 
   <div class="grid kpis" id="kpis"></div>
+  <div class="card tmrw" id="tomorrow"></div>
   <div class="grid two" id="calls"></div>
 
   <div class="card">
     <div class="call-head">
-      <div><h2>USD/NGN trend</h2><div class="sub">Naira per dollar · higher = weaker naira · whiskers = next-day forecast range</div></div>
+      <div><h2>USD/NGN trend</h2><div class="sub">Naira per dollar · higher = weaker naira · dashed line + shaded band = 6-day forecast path and 90% range</div></div>
     </div>
     <div class="filters" role="group" aria-label="Date range">
       <div class="seg" id="range">
@@ -153,7 +162,7 @@ details summary { cursor: pointer; color: var(--text-secondary); font-size: 12.5
   <div class="card section">
     <h2>Data sources</h2><div class="sub">Status of each feed on the latest run</div>
     <div id="sources"></div>
-    <div class="note">Parallel rate = USDT/NGN on Binance P2P and Quidax (the street dollar price traded online) plus quotes in news headlines. Exchange quotes take priority; headline quotes only fill gaps. Volume: P2P liquidity on offer (USDT) and Quidax 24h traded volume.</div>
+    <div class="note">Parallel rate = USDT/NGN on Binance P2P, Bybit P2P and Quidax (the street dollar price traded online) plus quotes in news headlines. Exchange quotes take priority; headline quotes only fill gaps. Volume: Binance and Bybit P2P liquidity on offer (USDT) and Quidax 24h traded volume.</div>
   </div>
 
   <p class="note">Probabilities, not promises. The model is checked every day against what actually happened (track record above). Not financial advice.</p>
@@ -214,6 +223,50 @@ function moveText(prev, cur) {
   box.append(kpi("News tone (48h)", sn ? (sm > 0 ? "+" : "") + sm.toFixed(2) : "—", `${tone} · ${sn} headlines`));
 })();
 
+/* ---------- Tomorrow's prediction + 5-day outlook ---------- */
+(function tomorrow() {
+  const box = $("#tomorrow"), fc = DATA.forecast, tm = fc.tomorrow || {};
+  const day = d => fmtDate(d, { weekday: "long", day: "numeric", month: "short" });
+  box.append(el("div", { class: "call-head" },
+    el("div", {}, el("h2", { style: "font-size:17px", text: `Rate prediction for tomorrow · ${tm.date ? day(tm.date) : "—"}` }),
+      el("div", { class: "sub", text: "Predicted naira per dollar, with direction vs the latest known rate and a 90% likely range" }))));
+  const grid = el("div", { class: "tmrw-grid" });
+  for (const [key, label, cvar] of [["official", "CBN official", "--series-1"], ["parallel", "Parallel market", "--series-2"]]) {
+    const p = fc[key], t = tm[key], col = el("div", { class: "tmrw-mkt", style: `--c:var(${cvar})` });
+    if (!p || !t) { col.append(el("div", { class: "mk", text: label }), el("div", { class: "empty", text: "No quotes yet" })); grid.append(col); continue; }
+    const weaker = t.p_weaker >= 0.5;
+    const chance = weaker ? t.p_weaker : 1 - t.p_weaker;
+    const diff = t.mid - p.base_rate;
+    const forDay = t.date !== tm.date ? ` (next fixing: ${fmtDate(t.date, { weekday: "short", day: "numeric", month: "short" })})` : "";
+    const tr = p.trend || {};
+    const trTxt = [tr.label, tr.chg5 != null ? `5 days ${tr.chg5 >= 0 ? "+" : ""}${pct(tr.chg5, 2)}` : null, tr.chg20 != null ? `20 days ${tr.chg20 >= 0 ? "+" : ""}${pct(tr.chg20, 2)}` : null].filter(Boolean).join(" · ");
+    col.append(
+      el("div", { class: "mk", text: label + forDay }),
+      el("div", { class: "pred", text: NGN(t.mid) }),
+      el("div", { class: "dir" }, el("span", { style: `color:var(${weaker ? "--weaker" : "--stronger"})`, text: weaker ? "▲ " : "▼ " }),
+        document.createTextNode(`Naira ${weaker ? "weaker" : "stronger"} · ${pct(chance, 0)} likely`)),
+      el("div", { class: "meta", text: `${diff >= 0 ? "+" : "−"}${NGN(Math.abs(diff))} vs ${NGN(p.base_rate)} on ${fmtDate(p.base_date, { day: "numeric", month: "short" })}` }),
+      el("div", { class: "meta", text: `Likely range ${NGN(t.low)} – ${NGN(t.high)}` }),
+      el("div", { class: "meta", text: `Trend: ${trTxt}` }));
+    grid.append(col);
+  }
+  box.append(grid);
+  // outlook table
+  const dates = [...new Set([...(fc.official?.outlook || []), ...(fc.parallel?.outlook || [])].map(o => o.date))].sort().slice(0, 7);
+  if (!dates.length) return;
+  const om = new Map((fc.official?.outlook || []).map(o => [o.date, o])), pm = new Map((fc.parallel?.outlook || []).map(o => [o.date, o]));
+  const cell = (o, none = "no fixing") => o ? [el("td", { class: "num", text: NGN(o.mid) }), el("td", { class: "num tag", text: `${NGN(o.low)} – ${NGN(o.high)}` }), el("td", { class: "num tag", text: `${pct(o.p_weaker, 0)} weaker` })]
+                      : [el("td", { class: "num tag", text: none }), el("td"), el("td")];
+  const t = el("table", { class: "outlook" }, el("thead", {}, el("tr", {}, el("th", { text: "Outlook" }),
+    el("th", { class: "num", text: "Official" }), el("th", { class: "num", text: "range" }), el("th", { class: "num", text: "chance" }),
+    el("th", { class: "num", text: "Parallel" }), el("th", { class: "num", text: "range" }), el("th", { class: "num", text: "chance" }))));
+  const tb = el("tbody");
+  for (const d of dates) tb.append(el("tr", {}, el("td", { text: fmtDate(d, { weekday: "short", day: "numeric", month: "short" }) + (d === tm.date ? " · tomorrow" : "") }), ...cell(om.get(d)), ...cell(pm.get(d), "—")));
+  t.append(tb);
+  box.append(el("details", {}, el("summary", { text: "Next 6 days — trend outlook (uncertainty grows each day)" }), el("div", { style: "overflow-x:auto" }, t)));
+  box.lastChild.open = true;
+})();
+
 /* ---------- Forecast cards ---------- */
 function callCard(title, p, color) {
   const card = el("div", { class: "card" });
@@ -247,8 +300,8 @@ function callCard(title, p, color) {
   card.append(drv);
   return card;
 }
-$("#calls").append(callCard("CBN official — next fixing", DATA.forecast.official, css("--series-1")),
-  callCard("Parallel market — tomorrow", DATA.forecast.parallel, css("--series-2")));
+$("#calls").append(callCard("Why — CBN official, next fixing", DATA.forecast.official, css("--series-1")),
+  callCard("Why — parallel market", DATA.forecast.parallel, css("--series-2")));
 
 /* ---------- Line chart with crosshair ---------- */
 function lineChart(host, series, opt = {}) {
@@ -310,12 +363,16 @@ function lineChart(host, series, opt = {}) {
       }
     }
   }
-  // forecast whiskers
-  for (const w of extra) {
-    const x = X(ms(w.date));
-    svg.append(s("line", { x1: x, x2: x, y1: Y(w.low), y2: Y(w.high), stroke: w.color, "stroke-width": 2, "stroke-dasharray": "3 3" }));
-    for (const v of [w.low, w.high]) svg.append(s("line", { x1: x - 5, x2: x + 5, y1: Y(v), y2: Y(v), stroke: w.color, "stroke-width": 2 }));
-    svg.append(s("circle", { cx: x, cy: Y(w.mid), r: 4, fill: css("--surface-1"), stroke: w.color, "stroke-width": 2 }));
+  // forecast fans: shaded 90% band + dashed projected path from the last known rate
+  for (const f of opt.fans || []) {
+    if (!f.points.length) continue;
+    const pts = [{ date: f.base[0], low: f.base[1], mid: f.base[1], high: f.base[1] }, ...f.points];
+    const up = pts.map((p, i) => `${i ? "L" : "M"}${X(ms(p.date)).toFixed(1)},${Y(p.high).toFixed(1)}`).join("");
+    const down = pts.slice().reverse().map(p => `L${X(ms(p.date)).toFixed(1)},${Y(p.low).toFixed(1)}`).join("");
+    svg.append(s("path", { d: up + down + "Z", fill: f.color, "fill-opacity": 0.16, stroke: "none" }));
+    svg.append(s("path", { d: pts.map((p, i) => `${i ? "L" : "M"}${X(ms(p.date)).toFixed(1)},${Y(p.mid).toFixed(1)}`).join(""), fill: "none", stroke: f.color, "stroke-width": 2, "stroke-dasharray": "4 4" }));
+    const t1 = f.points[0];
+    svg.append(s("circle", { cx: X(ms(t1.date)), cy: Y(t1.mid), r: 4, fill: css("--surface-1"), stroke: f.color, "stroke-width": 2 }));
   }
   // crosshair + tooltip
   const cross = s("line", { y1: m.t, y2: H - m.b, stroke: css("--axis"), "stroke-width": 1, visibility: "hidden" });
@@ -327,7 +384,8 @@ function lineChart(host, series, opt = {}) {
   const tip = el("div", { class: "tip" }); host.append(tip);
   const dateSet = [...new Set(all.map(p => p[0]).concat(extra.map(w => w.date)))].sort();
   const lookup = series.map(sr => new Map(sr.points.map(p => [p[0], p[1]])));
-  const wmap = new Map(extra.map(w => [w.date, w]));
+  const wmap = new Map();
+  for (const w of extra) { if (!wmap.has(w.date)) wmap.set(w.date, []); wmap.get(w.date).push(w); }
   function show(idx) {
     const d = dateSet[idx]; if (!d) return;
     const x = X(ms(d));
@@ -339,8 +397,7 @@ function lineChart(host, series, opt = {}) {
       if (!opt.bars) { dots[i].setAttribute("cx", x); dots[i].setAttribute("cy", Y(v)); dots[i].setAttribute("visibility", "visible"); }
       tip.append(el("div", { class: "row" }, el("i", { style: `background:${sr.color}` }), el("b", { text: (opt.tipFmt || fmt)(v) }), el("span", { class: "tag", text: sr.name })));
     });
-    const w = wmap.get(d);
-    if (w) tip.append(el("div", { class: "row" }, el("i", { style: `background:${w.color}` }), el("b", { text: `${NGN(w.low)} – ${NGN(w.high)}` }), el("span", { class: "tag", text: w.name + " forecast" })));
+    for (const w of wmap.get(d) || []) tip.append(el("div", { class: "row" }, el("i", { style: `background:${w.color};opacity:.6` }), el("b", { text: NGN(w.mid) }), el("span", { class: "tag", text: `${w.name} forecast · ${NGN(w.low)} – ${NGN(w.high)}` })));
     tip.style.display = "block";
     const left = Math.min(Math.max(0, x / W * host.clientWidth + 12), host.clientWidth - tip.offsetWidth - 4);
     tip.style.left = (x / W * host.clientWidth > host.clientWidth * 0.6 ? x / W * host.clientWidth - tip.offsetWidth - 12 : left) + "px";
@@ -376,11 +433,14 @@ function drawTrends() {
     { name: "CBN official", short: "Official", color: c1, points: clip(DATA.official) },
     { name: "Parallel market", short: "Parallel", color: c2, points: clip(DATA.parallel) },
   ];
-  const fc = DATA.forecast, wh = [];
-  if (fc.official) wh.push({ name: "Official", date: fc.official.target_date, low: fc.official.low, mid: fc.official.mid, high: fc.official.high, color: c1 });
-  if (fc.parallel) wh.push({ name: "Parallel", date: fc.parallel.target_date, low: fc.parallel.low, mid: fc.parallel.mid, high: fc.parallel.high, color: c2 });
+  const fc = DATA.forecast, fans = [];
+  for (const [key, name, color] of [["official", "Official", c1], ["parallel", "Parallel", c2]]) {
+    const p = fc[key];
+    if (p && p.outlook) fans.push({ name, color, base: [p.base_date, p.base_rate], points: p.outlook });
+  }
+  const wh = fans.flatMap(f => f.points.map(o => ({ ...o, name: f.name, color: f.color })));
   $("#rate-legend").replaceChildren(...sr.map(x => el("span", {}, el("i", { style: `background:${x.color}` }), document.createTextNode(x.name))));
-  lineChart($("#rate-chart"), sr, { height: 320, directLabels: true, whiskers: wh, tipFmt: NGN, label: "USD/NGN official and parallel rates" });
+  lineChart($("#rate-chart"), sr, { height: 320, directLabels: true, whiskers: wh, fans, tipFmt: NGN, label: "USD/NGN official and parallel rates" });
   // premium
   const off = new Map(DATA.official.map(p => [p[0], p[1]]));
   const offDates = DATA.official.map(p => p[0]);

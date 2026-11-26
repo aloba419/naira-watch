@@ -250,3 +250,51 @@ def predict_parallel(dates, rates, official_pred, target, sent=(0.0, 0), macro=N
             "p_weaker": round(p, 4), "low": low, "mid": mid, "high": high, "drivers": drivers,
             "notes": official_pred.get("notes", []),
             "method": f"heuristic until {MIN_PARALLEL_HISTORY} days of parallel history"}
+
+
+def _phi(x):
+    return 0.5 * (1 + math.erf(x / math.sqrt(2)))
+
+
+def outlook(pred, rets, days_ahead):
+    """Projected path over the next few dates (`days_ahead`, first = pred's target).
+
+    Day 1 is the prediction itself. After that the path follows the recent average daily
+    move at half strength (trends fade), and the band widens with the square root of the
+    horizon. Each day also gets a P(weaker than the last known rate)."""
+    rate = pred["base_rate"]
+    # Day-1 band already reflects this market's volatility (and holiday/event widening).
+    vol = max(math.log(pred["high"] / pred["mid"]) / 1.645, 0.0005)
+    trend = 0.5 * statistics.fmean(rets) if rets else 0.0
+    cum = math.log(pred["mid"] / rate)
+    out = []
+    for k, d in enumerate(days_ahead, 1):
+        if k == 1:
+            out.append({"date": d, "mid": pred["mid"], "low": pred["low"], "high": pred["high"],
+                        "p_weaker": pred["p_weaker"]})
+            continue
+        cum += trend
+        sig = vol * math.sqrt(k)
+        p = _phi(cum / sig)
+        out.append({"date": d, "mid": round(rate * math.exp(cum), 2),
+                    "low": round(rate * math.exp(cum - 1.645 * sig), 2),
+                    "high": round(rate * math.exp(cum + 1.645 * sig), 2),
+                    "p_weaker": round(p, 4)})
+    return out
+
+
+def trend_summary(dates, rates):
+    """Recent realised trend of a series, for the 'trend' line on the dashboard."""
+    def chg(n):
+        return rates[-1] / rates[-1 - n] - 1 if len(rates) > n else None
+    c5, c20 = chg(5), chg(20)
+    ref = c5 if c5 is not None else chg(1)
+    if ref is None:
+        label = "Not enough history yet"
+    elif abs(ref) < 0.002:
+        label = "Sideways"
+    elif ref > 0:
+        label = "Rising (naira weakening)"
+    else:
+        label = "Falling (naira strengthening)"
+    return {"chg1": chg(1), "chg5": c5, "chg20": c20, "label": label}

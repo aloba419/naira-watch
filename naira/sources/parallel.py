@@ -1,7 +1,7 @@
 """Parallel-market proxies.
 
 There is no official parallel-market feed. We use:
-  * Binance P2P USDT/NGN ads (the de-facto street dollar price; ad liquidity = volume proxy)
+  * Binance P2P and Bybit P2P USDT/NGN ads (the de-facto street dollar price; ad liquidity = volume proxy)
   * Quidax USDT/NGN ticker (Nigerian exchange; 24h traded volume)
   * Quotes pulled out of news headlines that mention the parallel/black market
 Some Nigerian ISPs block the exchanges' DNS, so those two may fail locally but work
@@ -13,6 +13,7 @@ import statistics
 from .. import http
 
 BINANCE = "https://p2p.binance.com/bapi/c2c/v2/friendly/c2c/adv/search"
+BYBIT = "https://api2.bybit.com/fiat/otc/item/online"
 QUIDAX_TICKER = "https://www.quidax.com/api/v1/markets/tickers/usdtngn"
 QUIDAX_K = "https://www.quidax.com/api/v1/markets/usdtngn/k?period=1440&limit={limit}"
 
@@ -45,6 +46,36 @@ def binance(day):
     if not _ok(mid):
         raise RuntimeError(f"binance mid out of range: {mid}")
     return {"date": day, "market": "parallel", "source": "binance_p2p", "rate": round(mid, 2),
+            "buy": round(buy, 2), "sell": round(sell, 2), "volume": round(liq_s + liq_b, 0)}
+
+
+def parse_bybit(d):
+    """Bybit P2P response -> (median of top-10 prices, USDT on offer)."""
+    if str(d.get("ret_code", 0)) != "0":
+        raise RuntimeError(f"bybit p2p error: {d.get('ret_msg')}")
+    items = ((d.get("result") or {}).get("items")) or []
+    prices = [float(i["price"]) for i in items if i.get("price")][:10]
+    liq = sum(float(i.get("lastQuantity") or 0) for i in items)
+    if not prices:
+        raise RuntimeError("bybit p2p returned no ads")
+    return statistics.median(prices), liq
+
+
+def _bybit_side(side):
+    # side "1" = ads where the user buys USDT (the dealer's selling price); "0" = user sells.
+    return parse_bybit(http.get_json(BYBIT, data={
+        "userId": "", "tokenId": "USDT", "currencyId": "NGN", "payment": [], "side": side,
+        "size": "20", "page": "1", "amount": "", "authMaker": False, "canTrade": False},
+        headers={"Origin": "https://www.bybit.com", "Referer": "https://www.bybit.com/"}))
+
+
+def bybit(day):
+    sell, liq_s = _bybit_side("1")
+    buy, liq_b = _bybit_side("0")
+    mid = (buy + sell) / 2
+    if not _ok(mid):
+        raise RuntimeError(f"bybit mid out of range: {mid}")
+    return {"date": day, "market": "parallel", "source": "bybit_p2p", "rate": round(mid, 2),
             "buy": round(buy, 2), "sell": round(sell, 2), "volume": round(liq_s + liq_b, 0)}
 
 

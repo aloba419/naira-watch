@@ -39,6 +39,23 @@ def digest(data):
     fc = data["forecast"]
     off, par = fc["official"], fc["parallel"]
     out = [f"<b>💵 Dollar → Naira watch</b> · {data['generated']}", ""]
+    tm = fc.get("tomorrow") or {}
+    if tm.get("official") or tm.get("parallel"):
+        out.append(f"<b>📅 Tomorrow ({tm['date']})</b>")
+        for key, label in (("official", "CBN official"), ("parallel", "Parallel")):
+            t, p = tm.get(key), fc.get(key)
+            if not t or not p:
+                continue
+            w = t["p_weaker"] >= 0.5
+            when = "" if t["date"] == tm["date"] else f" (next fixing {t['date']})"
+            out.append(f"  {label}{when}: <b>₦{t['mid']:,.2f}</b> {'🔺 weaker' if w else '🔻 stronger'}"
+                       f" {max(t['p_weaker'], 1 - t['p_weaker']):.0%} · ₦{t['low']:,.0f}–₦{t['high']:,.0f}")
+        ends = [(lbl, fc[k]["outlook"][-1]) for k, lbl in (("official", "official"), ("parallel", "parallel"))
+                if fc.get(k) and fc[k].get("outlook")]
+        if ends:
+            out.append("  Trend outlook: " + "; ".join(
+                f"{lbl} ~₦{o['mid']:,.0f} by {o['date']}" for lbl, o in ends))
+        out.append("")
     out.append(f"<b>CBN official</b>: ₦{off['base_rate']:,.2f} ({off['base_date']})")
     out += _call(off)
     out.append("")

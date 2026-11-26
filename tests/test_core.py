@@ -184,3 +184,32 @@ class Outputs(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Outlook(unittest.TestCase):
+    def test_band_widens_and_direction_matches_path(self):
+        pred = {"base_rate": 1400.0, "mid": 1399.0, "low": 1390.0, "high": 1408.0, "p_weaker": 0.45}
+        rets = [0.002] * 20  # strong up-trend
+        out = model.outlook(pred, rets, ["d1", "d2", "d3", "d4"])
+        widths = [o["high"] - o["low"] for o in out]
+        self.assertEqual(widths, sorted(widths))
+        for o in out[1:]:
+            self.assertEqual(o["p_weaker"] >= 0.5, o["mid"] > pred["base_rate"])
+
+    def test_trend_summary(self):
+        self.assertTrue(model.trend_summary([], [100, 100, 100, 100, 100, 103])["label"].startswith("Rising"))
+        self.assertEqual(model.trend_summary([], [100])["label"], "Not enough history yet")
+
+
+class Bybit(unittest.TestCase):
+    def test_parse(self):
+        d = {"ret_code": 0, "result": {"items": [{"price": "1450", "lastQuantity": "100"},
+                                                  {"price": "1460", "lastQuantity": "50"},
+                                                  {"price": "1455", "lastQuantity": "0"}]}}
+        self.assertEqual(parallel.parse_bybit(d), (1455.0, 150.0))
+
+    def test_error_and_empty(self):
+        with self.assertRaises(RuntimeError):
+            parallel.parse_bybit({"ret_code": 10001, "ret_msg": "bad"})
+        with self.assertRaises(RuntimeError):
+            parallel.parse_bybit({"ret_code": 0, "result": {"items": []}})

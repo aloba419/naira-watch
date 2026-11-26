@@ -1,6 +1,7 @@
 """Daily run: collect -> settle yesterday's calls -> predict -> dashboard -> Telegram."""
 import datetime as dt
 import json
+import math
 
 from . import calendar as cal
 from . import db, model
@@ -42,6 +43,7 @@ def collect(con, today, run_at):
 
     day = today.isoformat()
     for name, fn in (("Binance P2P USDT/NGN", lambda: [parallel.binance(day)]),
+                     ("Bybit P2P USDT/NGN", lambda: [parallel.bybit(day)]),
                      ("Quidax USDT/NGN", lambda: [parallel.quidax(day)])):
         rows = _try(con, run_at, name, fn)
         if rows:
@@ -105,8 +107,30 @@ def forecast(con, today):
         p_par = model.predict_parallel(pd_, pr, p_off, ptarget, sent, macro)
         p_par.update(market="parallel", made_on=today.isoformat())
         db.save_prediction(con, p_par)
+    # Multi-day outlook. Official fixes on business days; P2P trades every day.
+    def logrets(r):
+        return [math.log(r[k] / r[k - 1]) for k in range(max(1, len(r) - 20), len(r))]
+    off_days, d = [], dt.date.fromisoformat(p_off["target_date"])
+    while len(off_days) < 6:
+        off_days.append(d.isoformat())
+        d = cal.next_business_day(d)
+    p_off["outlook"] = model.outlook(p_off, logrets(rates), off_days)
+    p_off["trend"] = model.trend_summary(dates, rates)
+    if p_par:
+        t0 = dt.date.fromisoformat(p_par["target_date"])
+        par_days = [(t0 + dt.timedelta(days=k)).isoformat() for k in range(6)]
+        p_par["outlook"] = model.outlook(p_par, logrets(pr) if len(pr) > 10 else logrets(rates), par_days)
+        p_par["trend"] = model.trend_summary(pd_, pr)
+
+    tomorrow = (today + dt.timedelta(days=1)).isoformat()
+
+    def pick(p):
+        if not p:
+            return None
+        return next((o for o in p["outlook"] if o["date"] >= tomorrow), p["outlook"][-1])
     return {"official": p_off, "parallel": p_par, "backtest": bt, "premium": premium,
-            "sentiment": sent}
+            "sentiment": sent,
+            "tomorrow": {"date": tomorrow, "official": pick(p_off), "parallel": pick(p_par)}}
 
 
 def track_record(con, limit=60):
