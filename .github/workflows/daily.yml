@@ -1,0 +1,57 @@
+name: daily
+
+# 09:15 Lagos (08:15 UTC), after CBN publishes the previous day's rate. A second
+# run at 15:15 Lagos refreshes news and parallel quotes; it does not re-send Telegram.
+on:
+  schedule:
+    - cron: "15 8 * * *"
+    - cron: "15 14 * * *"
+  workflow_dispatch:
+    inputs:
+      telegram:
+        description: "Send the Telegram digest"
+        type: boolean
+        default: true
+
+concurrency:
+  group: naira-watch
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TZ: Africa/Lagos
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Tests
+        run: python -m unittest
+      - name: Daily run
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.telegram }}" = "true" ]; then
+            python run.py
+          elif [ "${{ github.event.schedule }}" = "15 8 * * *" ]; then
+            python run.py
+          else
+            python run.py --no-telegram
+          fi
+      - name: Save data and dashboard
+        run: |
+          git config user.name "naira-watch bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data docs
+          git diff --cached --quiet || git commit -m "data: $(date +%F_%H%M)"
+          git pull --rebase -X ours origin main || true
+          git push

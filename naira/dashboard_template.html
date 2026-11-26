@@ -1,0 +1,498 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dollar → Naira Watch</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface-1: #ffffff;
+  --text-primary: #191919; --text-secondary: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
+  --series-1: #257de0; --series-2: #f47230;
+  --weaker: #dc3c3d; --stronger: #257de0; --neutral: #9a9a9a;
+  --good: #0aac23; --critical: #dc3c3d; --wash: rgba(11,11,11,0.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface-1: #191919;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
+    --series-1: #338ced; --series-2: #e76624;
+    --weaker: #eb6263; --stronger: #338ced; --neutral: #7a7a7a;
+    --good: #0aac23; --critical: #eb6263; --wash: rgba(255,255,255,0.05);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 24px clamp(12px, 3vw, 40px) 60px; }
+.wrap { max-width: 1240px; margin: 0 auto; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 20px; }
+h1 { font-size: 22px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+h2 { font-size: 15px; margin: 0 0 2px; font-weight: 600; }
+.sub { color: var(--text-secondary); font-size: 13px; }
+.grid { display: grid; gap: 16px; }
+.kpis { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 16px; }
+.two { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); margin-bottom: 16px; }
+.four { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; min-width: 0; }
+.kpi .label { color: var(--text-secondary); font-size: 12.5px; }
+.kpi .value { font-size: 26px; font-weight: 650; margin: 2px 0; letter-spacing: -0.01em; }
+.kpi .delta { font-size: 12.5px; color: var(--text-secondary); }
+.call-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+.call-big { font-size: 22px; font-weight: 650; margin: 6px 0 2px; }
+.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; }
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; }
+.prob { height: 8px; border-radius: 4px; background: var(--grid); overflow: hidden; display: flex; margin: 10px 0 4px; }
+.prob span { display: block; height: 100%; }
+.prob-legend { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); }
+.drivers { margin-top: 14px; }
+.drv { display: grid; grid-template-columns: minmax(120px, 1.3fr) 1fr; gap: 10px; align-items: center; font-size: 12.5px; padding: 3px 0; }
+.drv .bar { position: relative; height: 12px; }
+.drv .bar::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; border-left: 1px solid var(--axis); }
+.drv .bar i { position: absolute; top: 2px; height: 8px; border-radius: 4px; }
+.drv-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary); margin-top: 4px; padding-left: calc(56.5% - 0px); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 12px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-1); }
+.seg button { font: inherit; font-size: 13px; padding: 5px 12px; border: 0; background: none; color: var(--text-secondary); cursor: pointer; }
+.seg button[aria-pressed="true"] { color: var(--text-primary); font-weight: 600; background: var(--wash); }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 6px 0 4px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 16px; height: 2px; border-radius: 1px; display: inline-block; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); white-space: nowrap; display: none; z-index: 5; }
+.tip .d { color: var(--text-secondary); margin-bottom: 3px; }
+.tip .row { display: flex; gap: 8px; align-items: center; }
+.tip .row i { width: 12px; height: 2px; display: inline-block; }
+.tip b { font-variant-numeric: tabular-nums; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--axis); }
+td { padding: 7px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+a { color: var(--series-1); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.tag { font-size: 11.5px; color: var(--text-secondary); white-space: nowrap; }
+.sent { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+.chips button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); border-radius: 99px; padding: 3px 10px; cursor: pointer; }
+.chips button[aria-pressed="true"] { color: var(--text-primary); background: var(--wash); font-weight: 600; }
+.scroll { max-height: 520px; overflow: auto; }
+details summary { cursor: pointer; color: var(--text-secondary); font-size: 12.5px; margin-top: 8px; }
+.section { margin-top: 16px; }
+.note { font-size: 12px; color: var(--text-secondary); margin-top: 8px; }
+.ok { color: var(--good); } .bad { color: var(--critical); }
+.empty { color: var(--text-secondary); font-size: 13px; padding: 24px 0; text-align: center; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Dollar → Naira Watch</h1>
+      <div class="sub">CBN official &amp; parallel market · news, drivers and next-day calls</div>
+    </div>
+    <div class="sub" id="generated"></div>
+  </header>
+
+  <div class="grid kpis" id="kpis"></div>
+  <div class="grid two" id="calls"></div>
+
+  <div class="card">
+    <div class="call-head">
+      <div><h2>USD/NGN trend</h2><div class="sub">Naira per dollar · higher = weaker naira · whiskers = next-day forecast range</div></div>
+    </div>
+    <div class="filters" role="group" aria-label="Date range">
+      <div class="seg" id="range">
+        <button data-days="30">30D</button><button data-days="90" aria-pressed="true">90D</button><button data-days="365">1Y</button><button data-days="0">All</button>
+      </div>
+    </div>
+    <div class="legend" id="rate-legend"></div>
+    <div class="chart" id="rate-chart"></div>
+    <details><summary>Show as table</summary><div class="scroll" id="rate-table"></div></details>
+  </div>
+
+  <div class="grid two section">
+    <div class="card">
+      <h2>Parallel premium</h2><div class="sub">How far the parallel rate sits above CBN's · a widening gap often precedes official weakness</div>
+      <div class="chart" id="premium-chart"></div>
+    </div>
+    <div class="card">
+      <h2>News sentiment</h2><div class="sub">Daily average of scored headlines · above zero = naira-positive news</div>
+      <div class="chart" id="sent-chart"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Global dollar drivers</h2><div class="sub" style="margin-bottom:10px">Each on its own scale · source: FRED (St. Louis Fed)</div>
+    <div class="grid four" id="macro"></div>
+  </div>
+
+  <div class="grid two section">
+    <div class="card">
+      <h2>Coming up</h2><div class="sub">Holidays thin out trading; big events move the dollar</div>
+      <div class="scroll" id="calendar" style="max-height:380px"></div>
+    </div>
+    <div class="card">
+      <h2>Track record</h2><div class="sub" id="track-sub"></div>
+      <div class="scroll" id="track" style="max-height:380px"></div>
+    </div>
+  </div>
+
+  <div class="card section">
+    <h2>News that moves the dollar</h2><div class="sub">Last 7 days · tagged by driver · scored by keywords in the headline · click to open the source</div>
+    <div class="chips" id="news-cats"></div>
+    <div class="scroll" id="news"></div>
+  </div>
+
+  <div class="card section">
+    <h2>Data sources</h2><div class="sub">Status of each feed on the latest run</div>
+    <div id="sources"></div>
+    <div class="note">Parallel rate = USDT/NGN on Binance P2P and Quidax (the street dollar price traded online) plus quotes in news headlines. Exchange quotes take priority; headline quotes only fill gaps. Volume: P2P liquidity on offer (USDT) and Quidax 24h traded volume.</div>
+  </div>
+
+  <p class="note">Probabilities, not promises. The model is checked every day against what actually happened (track record above). Not financial advice.</p>
+</div>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const $ = (s, el = document) => el.querySelector(s);
+const css = v => getComputedStyle($(".viz-root")).getPropertyValue(v).trim();
+const NGN = v => "₦" + Number(v).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = (v, d = 1) => (v * 100).toFixed(d) + "%";
+const ms = d => Date.parse(d + "T00:00:00Z");
+const fmtDate = (d, opts = { day: "numeric", month: "short", year: "numeric" }) =>
+  new Date(ms(d)).toLocaleDateString("en-GB", { timeZone: "UTC", ...opts });
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "text") e.textContent = v;
+    else if (k === "style") e.style.cssText = v;
+    else e.setAttribute(k, v);
+  }
+  for (const k of kids) e.append(k);
+  return e;
+}
+const SVGNS = "http://www.w3.org/2000/svg";
+function s(tag, attrs = {}) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+}
+function safeHref(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
+
+$("#generated").textContent = "Updated " + DATA.generated;
+
+/* ---------- KPI tiles ---------- */
+function lastTwo(arr) { return arr.length >= 2 ? [arr[arr.length - 2], arr[arr.length - 1]] : [null, arr[arr.length - 1]]; }
+function kpi(label, value, delta) {
+  return el("div", { class: "card kpi" }, el("div", { class: "label", text: label }),
+    el("div", { class: "value", text: value }), el("div", { class: "delta", text: delta || "" }));
+}
+function moveText(prev, cur) {
+  if (!prev || !cur) return "";
+  const ch = cur[1] / prev[1] - 1;
+  const word = ch > 0 ? "naira weaker" : ch < 0 ? "naira stronger" : "unchanged";
+  return `${ch >= 0 ? "▲" : "▼"} ${pct(Math.abs(ch), 2)} vs ${fmtDate(prev[0], { day: "numeric", month: "short" })} · ${word} · as of ${fmtDate(cur[0], { day: "numeric", month: "short" })}`;
+}
+(function kpis() {
+  const box = $("#kpis");
+  const [op, oc] = lastTwo(DATA.official);
+  box.append(kpi("CBN official rate", oc ? NGN(oc[1]) : "—", moveText(op, oc)));
+  const [pp, pc] = lastTwo(DATA.parallel);
+  box.append(kpi("Parallel market rate", pc ? NGN(pc[1]) : "No quote yet", pc ? moveText(pp, pc) : "Collected daily from GitHub runner"));
+  const prem = DATA.forecast.premium;
+  box.append(kpi("Parallel premium", prem == null ? "—" : pct(prem), prem == null ? "Needs a recent parallel quote" : "Parallel vs official, same week"));
+  const [sm, sn] = DATA.forecast.sentiment;
+  const tone = sn === 0 ? "No scored headlines" : sm > 0.1 ? "Leaning naira-positive" : sm < -0.1 ? "Leaning naira-negative" : "Mixed / neutral";
+  box.append(kpi("News tone (48h)", sn ? (sm > 0 ? "+" : "") + sm.toFixed(2) : "—", `${tone} · ${sn} headlines`));
+})();
+
+/* ---------- Forecast cards ---------- */
+function callCard(title, p, color) {
+  const card = el("div", { class: "card" });
+  if (!p) {
+    card.append(el("h2", { text: title }), el("div", { class: "empty", text: "No parallel quotes collected yet. The first GitHub run will start the series." }));
+    return card;
+  }
+  const weaker = p.p_weaker >= 0.5, conf = weaker ? p.p_weaker : 1 - p.p_weaker;
+  const head = el("div", { class: "call-head" },
+    el("div", {}, el("h2", { text: title }), el("div", { class: "sub", text: `Forecast for ${fmtDate(p.target_date, { weekday: "short", day: "numeric", month: "short" })} · from ${NGN(p.base_rate)} on ${fmtDate(p.base_date, { day: "numeric", month: "short" })}` })),
+    el("span", { class: "pill" }, el("span", { class: "dot", style: `background:${color}` }), document.createTextNode(p.method || "")));
+  const big = el("div", { class: "call-big", text: `${weaker ? "▲ Naira weaker" : "▼ Naira stronger"} · ${pct(conf, 0)} likely` });
+  const bar = el("div", { class: "prob", role: "img", "aria-label": `${pct(p.p_weaker, 0)} chance naira weakens` },
+    el("span", { style: `width:${p.p_weaker * 100}%;background:var(--weaker)` }),
+    el("span", { style: `width:2px;background:var(--surface-1)` }),
+    el("span", { style: `flex:1;background:var(--stronger)` }));
+  const leg = el("div", { class: "prob-legend" }, el("span", { text: `Weaker ${pct(p.p_weaker, 0)}` }), el("span", { text: `Stronger ${pct(1 - p.p_weaker, 0)}` }));
+  const range = el("div", { class: "sub", style: "margin-top:8px", text: `Likely range (90%): ${NGN(p.low)} – ${NGN(p.high)} · midpoint ${NGN(p.mid)}` });
+  card.append(head, big, bar, leg, range);
+  if (p.notes && p.notes.length) card.append(el("div", { class: "note", text: "Calendar: " + p.notes.join(" · ") }));
+  const drv = el("div", { class: "drivers" }, el("div", { class: "sub", style: "margin-bottom:6px", text: "What's pushing the call" }));
+  const top = p.drivers.filter(d => Math.abs(d.push) >= 0.01).slice(0, 7);
+  const maxPush = Math.max(0.3, ...top.map(d => Math.abs(d.push)));
+  for (const d of top) {
+    const w = Math.abs(d.push) / maxPush * 50;
+    const i = el("i", { style: `width:${w}%;${d.push > 0 ? "left:50%" : `left:${50 - w}%`};background:${d.push > 0 ? "var(--weaker)" : "var(--stronger)"}`, title: `${d.name}: ${d.push > 0 ? "toward weaker" : "toward stronger"} (${d.push.toFixed(2)})` });
+    drv.append(el("div", { class: "drv" }, el("span", { text: d.name }), el("div", { class: "bar" }, i)));
+  }
+  drv.append(el("div", { class: "drv", style: "font-size:11px;color:var(--text-secondary)" }, el("span"),
+    el("div", { style: "display:flex;justify-content:space-between" }, el("span", { text: "← stronger naira" }), el("span", { text: "weaker naira →" }))));
+  card.append(drv);
+  return card;
+}
+$("#calls").append(callCard("CBN official — next fixing", DATA.forecast.official, css("--series-1")),
+  callCard("Parallel market — tomorrow", DATA.forecast.parallel, css("--series-2")));
+
+/* ---------- Line chart with crosshair ---------- */
+function lineChart(host, series, opt = {}) {
+  host.innerHTML = "";
+  const W = Math.max(280, host.clientWidth), H = opt.height || 280;
+  const m = { t: 10, r: opt.right ?? 84, b: 24, l: opt.left ?? 58 };
+  const all = series.flatMap(sr => sr.points);
+  const extra = opt.whiskers || [];
+  if (!all.length) { host.append(el("div", { class: "empty", text: opt.empty || "No data yet" })); return; }
+  const xs = all.map(p => ms(p[0])).concat(extra.map(w => ms(w.date)));
+  let x0 = Math.min(...xs), x1 = Math.max(...xs);
+  if (x0 === x1) { x0 -= 864e5; x1 += 864e5; }
+  let ys = all.map(p => p[1]).concat(extra.flatMap(w => [w.low, w.high]));
+  if (opt.zero) ys.push(0);
+  let y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const pad = (y1 - y0 || Math.abs(y1) || 1) * 0.08; y0 -= pad; y1 += pad;
+  const X = t => m.l + (t - x0) / (x1 - x0) * (W - m.l - m.r);
+  const Y = v => H - m.b - (v - y0) / (y1 - y0) * (H - m.t - m.b);
+  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, height: H, role: "img", "aria-label": opt.label || "chart" });
+  const fmt = opt.fmt || (v => v.toLocaleString("en-NG", { maximumFractionDigits: 0 }));
+  // y grid
+  const step = niceStep((y1 - y0) / 4);
+  for (let v = Math.ceil(y0 / step) * step; v <= y1; v += step) {
+    svg.append(s("line", { x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v), stroke: css("--grid"), "stroke-width": 1 }));
+    const t = s("text", { x: m.l - 8, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = fmt(v); svg.append(t);
+  }
+  if (opt.zero && y0 < 0 && y1 > 0) svg.append(s("line", { x1: m.l, x2: W - m.r, y1: Y(0), y2: Y(0), stroke: css("--axis"), "stroke-width": 1 }));
+  // x ticks
+  const span = (x1 - x0) / 864e5, nT = Math.max(2, Math.floor((W - m.l - m.r) / 90));
+  const seenLab = new Set();
+  for (let i = 0; i <= nT; i++) {
+    const t = x0 + (x1 - x0) * i / nT, d = new Date(t).toISOString().slice(0, 10);
+    const txt = fmtDate(d, span > 400 ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" });
+    if (seenLab.has(txt)) continue;
+    seenLab.add(txt);
+    const lab = s("text", { x: X(t), y: H - 6, "text-anchor": i === 0 ? "start" : i === nT ? "end" : "middle" });
+    lab.textContent = txt;
+    svg.append(lab);
+  }
+  svg.append(s("line", { x1: m.l, x2: W - m.r, y1: H - m.b, y2: H - m.b, stroke: css("--axis") }));
+  // bars (for sentiment)
+  if (opt.bars) {
+    const bw = Math.max(2, Math.min(14, (W - m.l - m.r) / Math.max(10, all.length) - 2));
+    for (const p of all) {
+      const yv = Y(p[1]), yz = Y(0);
+      svg.append(s("rect", { x: X(ms(p[0])) - bw / 2, y: Math.min(yv, yz), width: bw, height: Math.max(1, Math.abs(yz - yv)), rx: Math.min(2, bw / 2), fill: p[1] >= 0 ? css("--stronger") : css("--weaker") }));
+    }
+  } else {
+    for (const sr of series) {
+      if (!sr.points.length) continue;
+      const d = sr.points.map((p, i) => `${i ? "L" : "M"}${X(ms(p[0])).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+      svg.append(s("path", { d, fill: "none", stroke: sr.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }));
+      if (sr.points.length < 3) for (const p of sr.points) svg.append(s("circle", { cx: X(ms(p[0])), cy: Y(p[1]), r: 4, fill: sr.color, stroke: css("--surface-1"), "stroke-width": 2 }));
+      if (opt.directLabels) {
+        const lp = sr.points[sr.points.length - 1];
+        const wx = Math.max(X(ms(lp[0])), ...extra.map(w => X(ms(w.date))));
+        const t = s("text", { x: wx + 10, y: Y(lp[1]) + 4, style: `fill:${css("--text-primary")};font-weight:600` });
+        t.textContent = sr.short || sr.name; svg.append(t);
+      }
+    }
+  }
+  // forecast whiskers
+  for (const w of extra) {
+    const x = X(ms(w.date));
+    svg.append(s("line", { x1: x, x2: x, y1: Y(w.low), y2: Y(w.high), stroke: w.color, "stroke-width": 2, "stroke-dasharray": "3 3" }));
+    for (const v of [w.low, w.high]) svg.append(s("line", { x1: x - 5, x2: x + 5, y1: Y(v), y2: Y(v), stroke: w.color, "stroke-width": 2 }));
+    svg.append(s("circle", { cx: x, cy: Y(w.mid), r: 4, fill: css("--surface-1"), stroke: w.color, "stroke-width": 2 }));
+  }
+  // crosshair + tooltip
+  const cross = s("line", { y1: m.t, y2: H - m.b, stroke: css("--axis"), "stroke-width": 1, visibility: "hidden" });
+  svg.append(cross);
+  const dots = series.map(sr => { const c = s("circle", { r: 4, fill: sr.color, stroke: css("--surface-1"), "stroke-width": 2, visibility: "hidden" }); svg.append(c); return c; });
+  const hit = s("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent", tabindex: 0 });
+  svg.append(hit);
+  host.append(svg);
+  const tip = el("div", { class: "tip" }); host.append(tip);
+  const dateSet = [...new Set(all.map(p => p[0]).concat(extra.map(w => w.date)))].sort();
+  const lookup = series.map(sr => new Map(sr.points.map(p => [p[0], p[1]])));
+  const wmap = new Map(extra.map(w => [w.date, w]));
+  function show(idx) {
+    const d = dateSet[idx]; if (!d) return;
+    const x = X(ms(d));
+    cross.setAttribute("x1", x); cross.setAttribute("x2", x); cross.setAttribute("visibility", "visible");
+    tip.replaceChildren(el("div", { class: "d", text: fmtDate(d, { weekday: "short", day: "numeric", month: "short", year: "numeric" }) }));
+    series.forEach((sr, i) => {
+      const v = lookup[i].get(d);
+      if (v == null) { dots[i].setAttribute("visibility", "hidden"); return; }
+      if (!opt.bars) { dots[i].setAttribute("cx", x); dots[i].setAttribute("cy", Y(v)); dots[i].setAttribute("visibility", "visible"); }
+      tip.append(el("div", { class: "row" }, el("i", { style: `background:${sr.color}` }), el("b", { text: (opt.tipFmt || fmt)(v) }), el("span", { class: "tag", text: sr.name })));
+    });
+    const w = wmap.get(d);
+    if (w) tip.append(el("div", { class: "row" }, el("i", { style: `background:${w.color}` }), el("b", { text: `${NGN(w.low)} – ${NGN(w.high)}` }), el("span", { class: "tag", text: w.name + " forecast" })));
+    tip.style.display = "block";
+    const left = Math.min(Math.max(0, x / W * host.clientWidth + 12), host.clientWidth - tip.offsetWidth - 4);
+    tip.style.left = (x / W * host.clientWidth > host.clientWidth * 0.6 ? x / W * host.clientWidth - tip.offsetWidth - 12 : left) + "px";
+    tip.style.top = "8px";
+  }
+  let cur = dateSet.length - 1;
+  hit.addEventListener("pointermove", e => {
+    const r = svg.getBoundingClientRect(), t = x0 + ((e.clientX - r.left) / r.width * W - m.l) / (W - m.l - m.r) * (x1 - x0);
+    let best = 0, bd = Infinity;
+    dateSet.forEach((d, i) => { const dd = Math.abs(ms(d) - t); if (dd < bd) { bd = dd; best = i; } });
+    cur = best; show(best);
+  });
+  const hide = () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); };
+  hit.addEventListener("pointerleave", hide); hit.addEventListener("blur", hide);
+  hit.addEventListener("focus", () => show(cur));
+  hit.addEventListener("keydown", e => { if (e.key === "ArrowLeft") show(cur = Math.max(0, cur - 1)); if (e.key === "ArrowRight") show(cur = Math.min(dateSet.length - 1, cur + 1)); });
+}
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw || 1))), n = raw / p;
+  return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p;
+}
+
+/* ---------- Range filter scopes the trend charts ---------- */
+let rangeDays = 90;
+function clip(points) {
+  if (!rangeDays) return points;
+  const last = Math.max(...DATA.official.map(p => ms(p[0])), ...DATA.parallel.map(p => ms(p[0])));
+  return points.filter(p => ms(p[0]) >= last - rangeDays * 864e5);
+}
+function drawTrends() {
+  const c1 = css("--series-1"), c2 = css("--series-2");
+  const sr = [
+    { name: "CBN official", short: "Official", color: c1, points: clip(DATA.official) },
+    { name: "Parallel market", short: "Parallel", color: c2, points: clip(DATA.parallel) },
+  ];
+  const fc = DATA.forecast, wh = [];
+  if (fc.official) wh.push({ name: "Official", date: fc.official.target_date, low: fc.official.low, mid: fc.official.mid, high: fc.official.high, color: c1 });
+  if (fc.parallel) wh.push({ name: "Parallel", date: fc.parallel.target_date, low: fc.parallel.low, mid: fc.parallel.mid, high: fc.parallel.high, color: c2 });
+  $("#rate-legend").replaceChildren(...sr.map(x => el("span", {}, el("i", { style: `background:${x.color}` }), document.createTextNode(x.name))));
+  lineChart($("#rate-chart"), sr, { height: 320, directLabels: true, whiskers: wh, tipFmt: NGN, label: "USD/NGN official and parallel rates" });
+  // premium
+  const off = new Map(DATA.official.map(p => [p[0], p[1]]));
+  const offDates = DATA.official.map(p => p[0]);
+  const prem = clip(DATA.parallel).map(([d, v]) => {
+    let i = offDates.length - 1; while (i >= 0 && offDates[i] > d) i--;
+    return i >= 0 ? [d, (v / off.get(offDates[i]) - 1) * 100] : null;
+  }).filter(Boolean);
+  lineChart($("#premium-chart"), [{ name: "Premium", color: c2, points: prem }], { height: 200, right: 16, left: 48, zero: true, fmt: v => v.toFixed(0) + "%", tipFmt: v => v.toFixed(1) + "%", empty: "Appears once parallel quotes are collected", label: "parallel premium" });
+  lineChart($("#sent-chart"), [{ name: "Headline score", color: css("--stronger"), points: clip(DATA.news_daily.map(r => [r[0], r[1]])) }], { height: 200, right: 16, left: 40, zero: true, bars: true, fmt: v => v.toFixed(1), tipFmt: v => (v > 0 ? "+" : "") + v.toFixed(2), empty: "Builds up from the first run", label: "daily news sentiment" });
+  // macro small multiples
+  const mbox = $("#macro"); mbox.replaceChildren();
+  const pending = [];  // draw after all cards exist, so each measures its real width
+  const fmts = { dxy: v => v.toFixed(1), brent: v => "$" + v.toFixed(0), us10y: v => v.toFixed(2) + "%" };
+  for (const [k, pts] of Object.entries(DATA.macro)) {
+    const card = el("div", { class: "card" }), host = el("div", { class: "chart" });
+    const last = pts[pts.length - 1], prev5 = pts[pts.length - 6];
+    const chg = last && prev5 ? (k === "us10y" ? `${(last[1] - prev5[1] >= 0 ? "+" : "")}${(last[1] - prev5[1]).toFixed(2)} pts` : `${last[1] >= prev5[1] ? "+" : ""}${pct(last[1] / prev5[1] - 1)}`) + " in 5 days" : "";
+    card.append(el("h2", { text: DATA.macro_labels[k] }), el("div", { class: "sub", text: last ? `${fmts[k](last[1])} · ${chg}` : "no data" }), host);
+    mbox.append(card);
+    pending.push(() => lineChart(host, [{ name: DATA.macro_labels[k], color: css("--series-1"), points: clip(pts) }], { height: 150, right: 10, left: 44, fmt: fmts[k], label: DATA.macro_labels[k] }));
+  }
+  pending.forEach(f => f());
+  // table view
+  const pmap = new Map(DATA.parallel.map(p => [p[0], p[1]]));
+  const rows = clip(DATA.official).slice().reverse();
+  const t = el("table", {}, el("thead", {}, el("tr", {}, el("th", { text: "Date" }), el("th", { class: "num", text: "CBN official" }), el("th", { class: "num", text: "Parallel" }))));
+  const tb = el("tbody");
+  for (const [d, v] of rows) tb.append(el("tr", {}, el("td", { text: fmtDate(d) }), el("td", { class: "num", text: NGN(v) }), el("td", { class: "num", text: pmap.has(d) ? NGN(pmap.get(d)) : "—" })));
+  t.append(tb); $("#rate-table").replaceChildren(t);
+}
+$("#range").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  for (const x of $("#range").children) x.setAttribute("aria-pressed", x === b);
+  rangeDays = +b.dataset.days; drawTrends();
+});
+drawTrends();
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawTrends, 150); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawTrends);
+
+/* ---------- Calendar ---------- */
+(function calendar() {
+  const rows = DATA.calendar;
+  if (!rows.length) { $("#calendar").append(el("div", { class: "empty", text: "Nothing scheduled" })); return; }
+  const t = el("table"), tb = el("tbody");
+  t.append(el("thead", {}, el("tr", {}, el("th", { text: "Date" }), el("th", { text: "What" }), el("th", { text: "Why it matters" }))));
+  for (const e of rows) tb.append(el("tr", {},
+    el("td", { text: fmtDate(e.date, { weekday: "short", day: "numeric", month: "short" }) }),
+    el("td", {}, document.createTextNode(e.title + " "), el("span", { class: "tag", text: `· ${e.region} ${e.kind}` })),
+    el("td", { class: "tag", text: e.impact === "high" ? "High-impact: volatile dollar" : e.impact })));
+  t.append(tb); $("#calendar").append(t);
+})();
+
+/* ---------- Track record ---------- */
+(function track() {
+  const st = DATA.track_stats, bt = DATA.forecast.backtest;
+  const parts = [];
+  if (bt && bt.model != null) parts.push(`Official-rate methods over the last ${bt.days} fixings (each only sees the past): trend-following ${pct(bt.momentum, 0)}, mean-reversion ${pct(bt.reversal, 0)}, logistic model ${pct(bt.logistic, 0)}; coin-flip ≈ 50%. Today's call uses the best: ${bt.best_label}`);
+  for (const k of ["official", "parallel"]) if (st[k].n) parts.push(`Live ${k}: ${pct(st[k].hit, 0)} direction right, ${pct(st[k].in_range, 0)} inside range (${st[k].n} calls)`);
+  $("#track-sub").textContent = parts.join(" · ") || "Live calls are scored as soon as the actual rate is published.";
+  if (!DATA.track.length) { $("#track").append(el("div", { class: "empty", text: "No settled calls yet — the first ones are scored tomorrow." })); return; }
+  const t = el("table"), tb = el("tbody");
+  t.append(el("thead", {}, el("tr", {}, el("th", { text: "For" }), el("th", { text: "Market" }), el("th", { text: "Call" }), el("th", { class: "num", text: "Actual" }), el("th", { text: "Result" }))));
+  for (const r of DATA.track) {
+    const call = r.p_weaker >= 0.5 ? `Weaker ${pct(r.p_weaker, 0)}` : `Stronger ${pct(1 - r.p_weaker, 0)}`;
+    tb.append(el("tr", {}, el("td", { text: fmtDate(r.target_date, { day: "numeric", month: "short" }) }), el("td", { text: r.market }),
+      el("td", { text: call }), el("td", { class: "num", text: NGN(r.actual) }),
+      el("td", {}, el("span", { class: r.hit ? "ok" : "bad", text: r.hit ? "✓ right" : "✗ wrong" }), el("span", { class: "tag", text: r.in_range ? " · in range" : " · outside range" }))));
+  }
+  t.append(tb); $("#track").append(t);
+})();
+
+/* ---------- News ---------- */
+(function newsFeed() {
+  const cats = ["All", ...[...new Set(DATA.news.map(n => n.category))].sort()];
+  let cat = "All";
+  const chips = $("#news-cats");
+  for (const c of cats) {
+    const n = c === "All" ? DATA.news.length : DATA.news.filter(x => x.category === c).length;
+    const b = el("button", { "aria-pressed": c === cat, text: `${c} ${n}` });
+    b.addEventListener("click", () => { cat = c; for (const x of chips.children) x.setAttribute("aria-pressed", x === b); draw(); });
+    chips.append(b);
+  }
+  function draw() {
+    const rows = DATA.news.filter(n => cat === "All" || n.category === cat);
+    if (!rows.length) { $("#news").replaceChildren(el("div", { class: "empty", text: "No headlines collected yet" })); return; }
+    const t = el("table"), tb = el("tbody");
+    t.append(el("thead", {}, el("tr", {}, el("th", { text: "When" }), el("th", { text: "Effect on naira" }), el("th", { text: "Headline" }), el("th", { text: "Source" }))));
+    for (const n of rows) {
+      const sc = n.score > 0 ? ["▲ Positive", "var(--good)"] : n.score < 0 ? ["▼ Negative", "var(--critical)"] : ["• Neutral", "var(--neutral)"];
+      const when = new Date(n.published);
+      tb.append(el("tr", {},
+        el("td", { class: "tag", text: when.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" }) }),
+        el("td", {}, el("span", { class: "sent" }, el("span", { style: `color:${sc[1]}`, text: sc[0].slice(0, 1) }), document.createTextNode(sc[0].slice(2)))),
+        el("td", {}, el("a", { href: safeHref(n.link), target: "_blank", rel: "noopener noreferrer", text: n.title }), el("div", { class: "tag", text: n.category })),
+        el("td", { class: "tag", text: n.source })));
+    }
+    t.append(tb); $("#news").replaceChildren(t);
+  }
+  draw();
+})();
+
+/* ---------- Sources ---------- */
+(function sources() {
+  const t = el("table"), tb = el("tbody");
+  t.append(el("thead", {}, el("tr", {}, el("th", { text: "Source" }), el("th", { text: "Status" }), el("th", { class: "num", text: "Rows" }), el("th", { text: "Last success" }))));
+  for (const r of DATA.sources) tb.append(el("tr", {},
+    el("td", { text: r.source }),
+    el("td", {}, el("span", { class: r.ok ? "ok" : "bad", text: r.ok ? "✓ OK" : "✗ Failed" }), r.ok ? "" : el("div", { class: "tag", text: (r.detail || "").slice(0, 90) })),
+    el("td", { class: "num", text: r.rows }),
+    el("td", { class: "tag", text: r.last_ok ? r.last_ok.replace("T", " ") : "never" })));
+  t.append(tb); $("#sources").append(t);
+})();
+</script>
+</body>
+</html>
