@@ -1,117 +1,210 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Dollar → Naira Watch</title>
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("nw-theme") || "dark"; } catch (e) {}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-.viz-root {
-  color-scheme: light;
-  --page: #f9f9f9; --surface-1: #ffffff;
-  --text-primary: #191919; --text-secondary: #666666;
-  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
-  --series-1: #257de0; --series-2: #f47230;
-  --weaker: #dc3c3d; --stronger: #257de0; --neutral: #9a9a9a;
-  --good: #0aac23; --critical: #dc3c3d; --wash: rgba(11,11,11,0.04);
+/* Palette: deep teal night, cream + lavender display type, ember accents */
+:root {
+  --cream: #FFEBB3; --lav: #AD83D7; --ember: #e2632c; --ember-d: #c4521f;
+  --display: "Sora", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root:where(:not([data-theme="light"])) .viz-root {
-    color-scheme: dark;
-    --page: #0b0b0b; --surface-1: #191919;
-    --text-primary: #efefef; --text-secondary: #9c9c9c;
-    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
-    --series-1: #338ced; --series-2: #e76624;
-    --weaker: #eb6263; --stronger: #338ced; --neutral: #7a7a7a;
-    --good: #0aac23; --critical: #eb6263; --wash: rgba(255,255,255,0.05);
-  }
+.viz-root {
+  color-scheme: dark;
+  --page: #0c1a19; --surface-1: #0f2326; --heading: #f2e8c8;
+  --feature-a: #20444a; --feature-b: #0f2326;
+  --text-primary: #ece6d4; --text-secondary: #8fa29e;
+  --grid: rgba(255,255,255,0.07); --axis: rgba(255,255,255,0.2); --border: rgba(255,255,255,0.08);
+  --series-1: #a996f0; --series-2: #e2632c;
+  --weaker: #ef5f7a; --stronger: #4fc4a8; --neutral: #7d8b88;
+  --good: #4fc4a8; --critical: #ef5f7a; --wash: rgba(255,255,255,0.06);
+  --link: #c9b8f5;
+}
+:root[data-theme="light"] .viz-root {
+  color-scheme: light;
+  --page: #faf6ea; --surface-1: #ffffff; --heading: #132226;
+  --feature-a: #F8E6AC; --feature-b: #fff8e4;
+  --text-primary: #132226; --text-secondary: #5a6a69;
+  --grid: #ece5d2; --axis: #c8bfa6; --border: rgba(19,34,38,0.10);
+  --series-1: #7b5cd6; --series-2: #d4561f;
+  --weaker: #d23a5a; --stronger: #1d8a72; --neutral: #9a9a9a;
+  --good: #1d8a72; --critical: #d23a5a; --wash: rgba(19,34,38,0.05);
+  --link: #6a4cc4;
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-.viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh;
-  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; padding: 24px clamp(12px, 3vw, 40px) 60px; }
+.viz-root { background: var(--page); color: var(--text-primary); min-height: 100vh; transition: background .3s, color .3s;
+  font: 14px/1.5 var(--body); padding: 14px clamp(10px, 2vw, 22px) 60px; }
 .wrap { max-width: 1240px; margin: 0 auto; }
-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-bottom: 20px; }
-h1 { font-size: 22px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
-h2 { font-size: 15px; margin: 0 0 2px; font-weight: 600; }
+
+/* ---------- Hero (always dark, like a photo band) ---------- */
+.hero {
+  --surface-1: rgba(0,0,0,0.38); --text-primary: #f2e8c8; --text-secondary: rgba(255,255,255,0.62);
+  --border: rgba(255,255,255,0.10); --wash: rgba(255,255,255,0.08);
+  --weaker: #ef5f7a; --stronger: #4fc4a8;
+  position: relative; overflow: hidden; border-radius: 22px; color: var(--text-primary);
+  background:
+    radial-gradient(900px 520px at 88% 8%, rgba(173,131,215,0.30), transparent 60%),
+    radial-gradient(760px 460px at 4% 108%, rgba(226,99,44,0.30), transparent 62%),
+    linear-gradient(160deg, #0a1716 0%, #12302f 55%, #0b1b1a 100%);
+  padding: clamp(18px, 3vw, 44px) clamp(16px, 4vw, 64px) clamp(22px, 3vw, 44px);
+  margin-bottom: 40px;
+}
+.hero::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to right, rgba(0,0,0,0.55), rgba(0,0,0,0.1) 60%, transparent), linear-gradient(to top, rgba(0,0,0,0.45), transparent 50%); }
+.hero::after { content: "₦"; position: absolute; right: -2vw; top: -6vw; font: 800 min(48vw, 620px)/1 var(--display);
+  color: rgba(255,235,179,0.045); pointer-events: none; }
+.hero > * { position: relative; z-index: 1; }
+.navwrap { display: flex; align-items: center; gap: 10px; max-width: 980px; margin: 8px auto 0; }
+nav.glass { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  border-radius: 999px; border: 1px solid rgba(255,255,255,0.10); background: rgba(0,0,0,0.55);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); padding: 7px 8px 7px 20px; }
+.brand { font: 800 16px/1 var(--display); letter-spacing: 0.02em; color: #f2e8c8; text-decoration: none; white-space: nowrap; }
+.brand span { color: var(--lav); }
+nav.glass ul { display: flex; gap: 28px; list-style: none; margin: 0; padding: 0; }
+nav.glass ul a { color: rgba(255,255,255,0.7); font-size: 14.5px; text-decoration: none; transition: color .2s; }
+nav.glass ul a:hover { color: #f2e8c8; text-decoration: none; }
+.btn-ember { display: inline-block; font: 600 14px/1 var(--body); color: #fff6ee; text-decoration: none; white-space: nowrap;
+  background: linear-gradient(to bottom, var(--ember), var(--ember-d)); padding: 11px 24px; border-radius: 999px; transition: filter .2s; }
+.btn-ember:hover { filter: brightness(1.07); text-decoration: none; }
+.mode { width: 38px; height: 38px; border-radius: 50%; border: 0; background: transparent; color: #f2e8c8; cursor: pointer;
+  display: grid; place-items: center; flex-shrink: 0; transition: background .2s; }
+.mode:hover { background: rgba(255,255,255,0.10); }
+.mode svg { width: 19px; height: 19px; }
+.display { font: 800 clamp(2.6rem, 6.4vw, 4.6rem)/0.98 var(--display); text-transform: uppercase; letter-spacing: -0.02em;
+  margin: clamp(40px, 7vw, 92px) 0 14px; max-width: 12ch; }
+.display .c { color: var(--cream); } .display .l { color: var(--lav); }
+.hero-sub { color: rgba(255,255,255,0.68); font-size: 15px; margin: 0 0 4px; max-width: 520px; }
+.hero-strip { margin-top: clamp(28px, 5vw, 56px); }
+.hero-strip .lbl { font-size: 12px; color: rgba(255,255,255,0.6); margin: 0 0 12px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.hero .card { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+
+/* ---------- Section headings ---------- */
+.sec-title { font: 800 clamp(1.5rem, 3vw, 2.3rem)/1.06 var(--display); text-transform: uppercase; letter-spacing: -0.01em;
+  color: var(--heading); margin: 48px 0 18px; max-width: 24ch; scroll-margin-top: 16px; }
+.sec-title em { font-style: normal; color: var(--ember); }
+h1 { margin: 0; }
+h2 { font: 700 15px/1.3 var(--display); margin: 0 0 3px; color: var(--heading); letter-spacing: 0.005em; }
 .sub { color: var(--text-secondary); font-size: 13px; }
+
+/* ---------- Layout + cards ---------- */
 .grid { display: grid; gap: 16px; }
-.kpis { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 16px; }
+.kpis { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .two { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); margin-bottom: 16px; }
 .four { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
-.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; min-width: 0; }
-.kpi .label { color: var(--text-secondary); font-size: 12.5px; }
-.kpi .value { font-size: 26px; font-weight: 650; margin: 2px 0; letter-spacing: -0.01em; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 24px; padding: 20px 22px; min-width: 0; transition: background .3s; }
+.kpi { border-radius: 20px; padding: 16px 18px; }
+.kpi .label { color: var(--text-secondary); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+.kpi .value { font: 700 27px/1.15 var(--display); margin: 6px 0 4px; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .kpi .delta { font-size: 12.5px; color: var(--text-secondary); }
 .call-head { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
-.call-big { font-size: 22px; font-weight: 650; margin: 6px 0 2px; }
-.pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; }
+.call-big { font: 700 21px/1.25 var(--display); margin: 10px 0 2px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; }
 .pill .dot { width: 8px; height: 8px; border-radius: 50%; }
-.prob { height: 8px; border-radius: 4px; background: var(--grid); overflow: hidden; display: flex; margin: 10px 0 4px; }
+.prob { height: 10px; border-radius: 5px; background: var(--grid); overflow: hidden; display: flex; margin: 12px 0 5px; }
 .prob span { display: block; height: 100%; }
 .prob-legend { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-secondary); }
-.drivers { margin-top: 14px; }
+.drivers { margin-top: 16px; }
 .drv { display: grid; grid-template-columns: minmax(120px, 1.3fr) 1fr; gap: 10px; align-items: center; font-size: 12.5px; padding: 3px 0; }
 .drv .bar { position: relative; height: 12px; }
 .drv .bar::before { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; border-left: 1px solid var(--axis); }
 .drv .bar i { position: absolute; top: 2px; height: 8px; border-radius: 4px; }
-.drv-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary); margin-top: 4px; padding-left: calc(56.5% - 0px); }
-.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 12px; }
-.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface-1); }
-.seg button { font: inherit; font-size: 13px; padding: 5px 12px; border: 0; background: none; color: var(--text-secondary); cursor: pointer; }
-.seg button[aria-pressed="true"] { color: var(--text-primary); font-weight: 600; background: var(--wash); }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 12px; }
+.seg { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 999px; background: var(--wash); }
+.seg button { font: 600 13px/1 var(--body); padding: 8px 15px; border: 0; border-radius: 999px; background: none; color: var(--text-secondary); cursor: pointer; transition: color .2s; }
+.seg button:hover { color: var(--text-primary); }
+.seg button[aria-pressed="true"] { color: #fff6ee; background: linear-gradient(to bottom, var(--ember), var(--ember-d)); }
 .chart { position: relative; }
 .chart svg { display: block; width: 100%; overflow: visible; }
-.chart text { fill: var(--text-secondary); font-size: 11px; font-variant-numeric: tabular-nums; }
-.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 6px 0 4px; }
+.chart text { fill: var(--text-secondary); font-size: 11px; font-family: var(--body); font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-secondary); margin: 6px 0 4px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
-.legend i { width: 16px; height: 2px; border-radius: 1px; display: inline-block; }
-.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); white-space: nowrap; display: none; z-index: 5; }
-.tip .d { color: var(--text-secondary); margin-bottom: 3px; }
+.legend i { width: 18px; height: 3px; border-radius: 2px; display: inline-block; }
+.tip { position: absolute; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 14px; padding: 9px 12px; font-size: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.28); white-space: nowrap; display: none; z-index: 5; }
+:root[data-theme="dark"] .tip { background: #10282b; }
+.tip .d { color: var(--text-secondary); margin-bottom: 4px; }
 .tip .row { display: flex; gap: 8px; align-items: center; }
-.tip .row i { width: 12px; height: 2px; display: inline-block; }
+.tip .row i { width: 12px; height: 3px; border-radius: 2px; display: inline-block; }
 .tip b { font-variant-numeric: tabular-nums; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--axis); }
-td { padding: 7px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; padding: 8px; border-bottom: 1px solid var(--axis); }
+td { padding: 9px 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-a { color: var(--series-1); text-decoration: none; }
+tbody tr { transition: background .15s; }
+tbody tr:hover { background: var(--wash); }
+a { color: var(--link); text-decoration: none; }
 a:hover { text-decoration: underline; }
 .tag { font-size: 11.5px; color: var(--text-secondary); white-space: nowrap; }
 .sent { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
-.chips button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-secondary); border-radius: 99px; padding: 3px 10px; cursor: pointer; }
-.chips button[aria-pressed="true"] { color: var(--text-primary); background: var(--wash); font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 12px; }
+.chips button { font: 500 12.5px/1 var(--body); border: 1px solid var(--border); background: var(--wash); color: var(--text-secondary); border-radius: 99px; padding: 7px 13px; cursor: pointer; transition: color .2s; }
+.chips button:hover { color: var(--text-primary); }
+.chips button[aria-pressed="true"] { color: #fff6ee; border-color: transparent; background: linear-gradient(to bottom, var(--ember), var(--ember-d)); font-weight: 600; }
 .scroll { max-height: 520px; overflow: auto; }
-details summary { cursor: pointer; color: var(--text-secondary); font-size: 12.5px; margin-top: 8px; }
+details summary { cursor: pointer; color: var(--text-secondary); font-size: 12.5px; margin-top: 10px; }
+details summary:hover { color: var(--text-primary); }
 .section { margin-top: 16px; }
-.note { font-size: 12px; color: var(--text-secondary); margin-top: 8px; }
+.note { font-size: 12px; color: var(--text-secondary); margin-top: 10px; }
 .ok { color: var(--good); } .bad { color: var(--critical); }
-.tmrw { margin-bottom: 16px; }
-.tmrw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px 32px; margin: 14px 0 6px; }
-.tmrw-mkt { border-left: 3px solid var(--c); padding-left: 14px; }
-.tmrw-mkt .mk { font-size: 13px; color: var(--text-secondary); }
-.tmrw-mkt .pred { font-size: 34px; font-weight: 700; letter-spacing: -0.02em; margin: 2px 0; }
+
+/* ---------- Tomorrow feature panel ---------- */
+.tmrw { background: linear-gradient(155deg, var(--feature-a), var(--feature-b) 75%); border-radius: 28px; padding: clamp(20px, 3vw, 32px); }
+.tmrw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px 40px; margin: 18px 0 8px; }
+.tmrw-mkt { border-left: 3px solid var(--c); padding-left: 16px; }
+.tmrw-mkt .mk { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.06em; }
+.tmrw-mkt .pred { font: 800 clamp(30px, 4vw, 42px)/1.1 var(--display); letter-spacing: -0.02em; margin: 4px 0; font-variant-numeric: tabular-nums; }
 .tmrw-mkt .dir { font-size: 15px; font-weight: 600; }
 .tmrw-mkt .meta { font-size: 12.5px; color: var(--text-secondary); margin-top: 4px; }
 .outlook td.num { white-space: nowrap; }
 .empty { color: var(--text-secondary); font-size: 13px; padding: 24px 0; text-align: center; }
+.foot { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.foot .brand { color: var(--heading); }
+
+@media (max-width: 720px) {
+  nav.glass ul { display: none; }
+  .two { grid-template-columns: 1fr; }
+}
+@media (max-width: 460px) { .btn-ember { padding: 10px 16px; font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
+html { scroll-behavior: smooth; }
 </style>
 </head>
 <body>
 <div class="viz-root">
 <div class="wrap">
-  <header>
-    <div>
-      <h1>Dollar → Naira Watch</h1>
-      <div class="sub">CBN official &amp; parallel market · news, drivers and next-day calls</div>
+  <header class="hero">
+    <div class="navwrap">
+      <nav class="glass" aria-label="Sections">
+        <a class="brand" href="#top" id="top">NAIRA <span>WATCH</span></a>
+        <ul>
+          <li><a href="#sec-tomorrow">Forecast</a></li>
+          <li><a href="#sec-trend">Trend</a></li>
+          <li><a href="#sec-drivers">Drivers</a></li>
+          <li><a href="#sec-news">News</a></li>
+        </ul>
+        <a class="btn-ember" href="#sec-tomorrow">Tomorrow's call</a>
+      </nav>
+      <button type="button" class="mode" id="themeToggle" aria-label="Switch to light mode"></button>
     </div>
-    <div class="sub" id="generated"></div>
+    <h1 class="display"><span class="c">The daily</span><br><span class="l">Dollar → Naira</span><br><span class="c">Watch</span></h1>
+    <p class="hero-sub">CBN official &amp; parallel market rates, the news and drivers behind them, and a next-day call you can check.</p>
+    <div class="hero-strip">
+      <p class="lbl"><span>Latest fixings</span><span id="generated"></span></p>
+      <div class="grid kpis" id="kpis"></div>
+    </div>
   </header>
 
-  <div class="grid kpis" id="kpis"></div>
+  <h2 class="sec-title" id="sec-tomorrow">Tomorrow's <em>call</em></h2>
   <div class="card tmrw" id="tomorrow"></div>
-  <div class="grid two" id="calls"></div>
+  <div class="grid two section" id="calls"></div>
 
+  <h2 class="sec-title" id="sec-trend">The <em>trend</em> so far</h2>
   <div class="card">
     <div class="call-head">
       <div><h2>USD/NGN trend</h2><div class="sub">Naira per dollar · higher = weaker naira · dashed line + shaded band = 6-day forecast path and 90% range</div></div>
@@ -126,7 +219,8 @@ details summary { cursor: pointer; color: var(--text-secondary); font-size: 12.5
     <details><summary>Show as table</summary><div class="scroll" id="rate-table"></div></details>
   </div>
 
-  <div class="grid two section">
+  <h2 class="sec-title" id="sec-drivers">What's <em>moving</em> the dollar</h2>
+  <div class="grid two">
     <div class="card">
       <h2>Parallel premium</h2><div class="sub">How far the parallel rate sits above CBN's · a widening gap often precedes official weakness</div>
       <div class="chart" id="premium-chart"></div>
@@ -138,7 +232,7 @@ details summary { cursor: pointer; color: var(--text-secondary); font-size: 12.5
   </div>
 
   <div class="section">
-    <h2>Global dollar drivers</h2><div class="sub" style="margin-bottom:10px">Each on its own scale · source: FRED (St. Louis Fed)</div>
+    <h2>Global dollar drivers</h2><div class="sub" style="margin-bottom:12px">Each on its own scale · source: FRED (St. Louis Fed)</div>
     <div class="grid four" id="macro"></div>
   </div>
 
@@ -153,7 +247,8 @@ details summary { cursor: pointer; color: var(--text-secondary); font-size: 12.5
     </div>
   </div>
 
-  <div class="card section">
+  <h2 class="sec-title" id="sec-news">News &amp; <em>sources</em></h2>
+  <div class="card">
     <h2>News that moves the dollar</h2><div class="sub">Last 7 days · tagged by driver · scored by keywords in the headline · click to open the source</div>
     <div class="chips" id="news-cats"></div>
     <div class="scroll" id="news"></div>
@@ -165,7 +260,10 @@ details summary { cursor: pointer; color: var(--text-secondary); font-size: 12.5
     <div class="note">Parallel rate = USDT/NGN on Binance P2P, Bybit P2P and Quidax (the street dollar price traded online) plus quotes in news headlines. Exchange quotes take priority; headline quotes only fill gaps. Volume: Binance and Bybit P2P liquidity on offer (USDT) and Quidax 24h traded volume.</div>
   </div>
 
-  <p class="note">Probabilities, not promises. The model is checked every day against what actually happened (track record above). Not financial advice.</p>
+  <footer class="foot">
+    <span class="brand">NAIRA <span>WATCH</span></span>
+    <p class="note" style="margin:0">Probabilities, not promises. The model is checked every day against what actually happened (track record above). Not financial advice.</p>
+  </footer>
 </div>
 </div>
 
@@ -300,8 +398,8 @@ function callCard(title, p, color) {
   card.append(drv);
   return card;
 }
-$("#calls").append(callCard("Why — CBN official, next fixing", DATA.forecast.official, css("--series-1")),
-  callCard("Why — parallel market", DATA.forecast.parallel, css("--series-2")));
+$("#calls").append(callCard("Why — CBN official, next fixing", DATA.forecast.official, "var(--series-1)"),
+  callCard("Why — parallel market", DATA.forecast.parallel, "var(--series-2)"));
 
 /* ---------- Line chart with crosshair ---------- */
 function lineChart(host, series, opt = {}) {
@@ -478,7 +576,23 @@ $("#range").addEventListener("click", e => {
 });
 drawTrends();
 let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(drawTrends, 150); });
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", drawTrends);
+/* ---------- Light / dark toggle (dark by default, remembered) ---------- */
+(function themeToggle() {
+  const btn = $("#themeToggle"), root = document.documentElement;
+  const SUN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  const MOON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>';
+  function paint() {
+    const dark = root.dataset.theme !== "light";
+    btn.innerHTML = dark ? SUN : MOON;
+    btn.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+  }
+  btn.addEventListener("click", () => {
+    root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
+    try { localStorage.setItem("nw-theme", root.dataset.theme); } catch (e) {}
+    paint(); drawTrends();
+  });
+  paint();
+})();
 
 /* ---------- Calendar ---------- */
 (function calendar() {
