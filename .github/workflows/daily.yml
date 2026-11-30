@@ -48,8 +48,7 @@ jobs:
           fi
       - name: Save data and dashboard
         run: |
-          # Commit as the repo owner's GitHub noreply identity: Vercel (Hobby) only
-          # deploys commits from authors linked to the Vercel account.
+          # Each push republishes docs/ on GitHub Pages: https://aloba419.github.io/naira-watch/
           git config user.name "aloba419"
           git config user.email "60133681+aloba419@users.noreply.github.com"
           git add data docs

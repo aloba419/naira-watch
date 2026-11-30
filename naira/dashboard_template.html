@@ -295,6 +295,17 @@ function s(tag, attrs = {}) {
 function safeHref(u) { return /^https?:\/\//i.test(u || "") ? u : "#"; }
 
 $("#generated").textContent = "Updated " + DATA.generated;
+(function staleness() {
+  // "2026-11-30 14:00 WAT" -> Lagos is UTC+1. Hourly updates: warn past 3 hours.
+  const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}):(\d{2})/.exec(DATA.generated || "");
+  if (!m) return;
+  const t = Date.parse(`${m[1]}T${m[2]}:${m[3]}:00+01:00`), hrs = (Date.now() - t) / 36e5;
+  if (hrs <= 3) return;
+  const age = hrs < 48 ? `${Math.floor(hrs)} hours` : `${Math.floor(hrs / 24)} days`;
+  const bar = el("div", { role: "alert", style: "border:1px solid var(--critical);color:var(--critical);border-radius:10px;padding:10px 14px;margin:0 0 16px;font-size:13.5px;font-weight:600",
+    text: `⚠ This page is ${age} old — the hourly update has stopped reaching this site. Rates and forecasts below may be out of date.` });
+  $(".wrap").prepend(bar);
+})();
 
 /* ---------- KPI tiles ---------- */
 function lastTwo(arr) { return arr.length >= 2 ? [arr[arr.length - 2], arr[arr.length - 1]] : [null, arr[arr.length - 1]]; }

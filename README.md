@@ -3,6 +3,8 @@
 Daily tracker and next-day forecast for USD/NGN: the **CBN official rate** and the
 **parallel market**, with the news, global drivers, holidays and volume behind them.
 
+Dashboard: https://aloba419.github.io/naira-watch/ (GitHub Pages, republished on every hourly run).
+
 Every run: collect → score yesterday's calls → forecast → rebuild `docs/index.html`
 (dashboard) → send a Telegram digest.
 
