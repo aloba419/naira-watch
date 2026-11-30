@@ -1,0 +1,14 @@
+name = "naira-watch-cron"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+GH_REPO = "aloba419/naira-watch"
+WORKFLOW = "daily.yml"
+# Secret (wrangler secret put GH_TOKEN): fine-grained GitHub token for
+# aloba419/naira-watch only, permission "Actions: Read and write".
+
+[triggers]
+# Every hour at :23 (UTC; Lagos is +1, so this is also :23 Lagos time).
+# GitHub's own scheduler skipped or delayed these runs by hours.
+crons = ["23 * * * *"]

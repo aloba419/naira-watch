@@ -1,6 +1,8 @@
 name: daily
 
-# Every hour (at :23, away from GitHub's busy top-of-hour): refresh rates, news,
+# Started every hour at :23 by the Cloudflare Worker in worker/ (GitHub's own
+# scheduler skipped or delayed these runs by hours; the cron below is a backup).
+# Each run refreshes rates, news,
 # forecast and dashboard. The Telegram digest goes out once a day, on the first run
 # at/after 09:00 Lagos (data/last_digest), so a late or skipped hour never loses it.
 # The repo is public, so these runs don't use the account's Actions minutes.
@@ -41,8 +43,10 @@ jobs:
         run: python -m unittest
       - name: Hourly run
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            if [ "${{ inputs.telegram }}" = "true" ]; then python run.py; else python run.py --no-telegram; fi
+          # telegram=true forces a digest now; every other run (Worker cron, GitHub
+          # cron backup, manual) sends it only if today's hasn't gone out after 09:00.
+          if [ "${{ inputs.telegram }}" = "true" ]; then
+            python run.py
           else
             python run.py --digest-once
           fi
