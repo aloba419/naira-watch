@@ -213,3 +213,16 @@ class Bybit(unittest.TestCase):
             parallel.parse_bybit({"ret_code": 10001, "ret_msg": "bad"})
         with self.assertRaises(RuntimeError):
             parallel.parse_bybit({"ret_code": 0, "result": {"items": []}})
+
+
+class DigestOnce(unittest.TestCase):
+    def test_due_once_after_nine(self):
+        import run, tempfile, pathlib
+        with tempfile.TemporaryDirectory() as d:
+            run.LAST_DIGEST = pathlib.Path(d) / "last_digest"
+            tz = dt.timezone(dt.timedelta(hours=1))
+            self.assertFalse(run.digest_due(dt.datetime(2026, 11, 30, 8, 23, tzinfo=tz)))
+            self.assertTrue(run.digest_due(dt.datetime(2026, 11, 30, 9, 23, tzinfo=tz)))
+            run.LAST_DIGEST.write_text("2026-11-30\n")
+            self.assertFalse(run.digest_due(dt.datetime(2026, 11, 30, 14, 23, tzinfo=tz)))
+            self.assertTrue(run.digest_due(dt.datetime(2026, 12, 1, 9, 23, tzinfo=tz)))

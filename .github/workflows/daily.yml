@@ -1,17 +1,18 @@
 name: daily
 
-# 09:15 Lagos (08:15 UTC), after CBN publishes the previous day's rate. A second
-# run at 15:15 Lagos refreshes news and parallel quotes; it does not re-send Telegram.
+# Every hour (at :23, away from GitHub's busy top-of-hour): refresh rates, news,
+# forecast and dashboard. The Telegram digest goes out once a day, on the first run
+# at/after 09:00 Lagos (data/last_digest), so a late or skipped hour never loses it.
+# The repo is public, so these runs don't use the account's Actions minutes.
 on:
   schedule:
-    - cron: "15 8 * * *"
-    - cron: "15 14 * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
     inputs:
       telegram:
-        description: "Send the Telegram digest"
+        description: "Send the Telegram digest now"
         type: boolean
-        default: true
+        default: false
 
 concurrency:
   group: naira-watch
@@ -38,14 +39,12 @@ jobs:
           python-version: "3.12"
       - name: Tests
         run: python -m unittest
-      - name: Daily run
+      - name: Hourly run
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.telegram }}" = "true" ]; then
-            python run.py
-          elif [ "${{ github.event.schedule }}" = "15 8 * * *" ]; then
-            python run.py
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            if [ "${{ inputs.telegram }}" = "true" ]; then python run.py; else python run.py --no-telegram; fi
           else
-            python run.py --no-telegram
+            python run.py --digest-once
           fi
       - name: Save data and dashboard
         run: |

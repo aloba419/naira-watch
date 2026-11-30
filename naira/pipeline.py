@@ -199,6 +199,5 @@ def run(con, today=None, send=True, out_html=None):
     print(f"settled {settled} predictions; dashboard -> {path}")
     print(json.dumps({k: fc[k] and {x: fc[k][x] for x in ("target_date", "p_weaker", "low", "mid", "high")}
                       for k in ("official", "parallel")}, indent=1))
-    if send:
-        telegram.send(telegram.digest(data))
+    data["telegram_sent"] = bool(send and telegram.send(telegram.digest(data)))
     return data
